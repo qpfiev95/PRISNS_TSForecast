@@ -1,0 +1,23 @@
+# IQ-PRI (records of PRI-transition): EW dataset of complex baseband IQ records (scripts/generate_ew_datasets.sh -> ./datasets/ew/pri_lfm_transition_v11/pri_lfm_transition_v11.pkl).
+# Split: random, stratified by class and SNR, 70 / 15 / 15 % (split_seed). Input and horizon lengths are
+# taken from the model config (main.py --seq_len --pred_len); data_name pri selects data/pri_loader.py.
+data_name: pri
+data_path: ./datasets/ew/pri_lfm_transition_v11/pri_lfm_transition_v11.pkl
+task: iq2pri
+multi_sensor: false
+num_classes: 9
+num_snr_bins: 8
+seq_len: 1024
+iq_decimate: auto
+iq_norm: power
+iq_amp: false
+pri_target: pri_curve
+pri_curve_len: 256
+pri_curve_mode: step
+pri_len: 32
+pri_unit: samples
+pri_norm: record
+train_ratio: 0.7
+val_ratio: 0.15
+test_ratio: 0.15
+split_seed: 317

@@ -1,0 +1,177 @@
+# PRISNS reference configuration (paper: Table III), IQ-PRI: the PRI curve predicted from the I and Q samples (output variable differs from the input variables).
+# Lengths and the number of variables come from the command line (main.py --seq_len --pred_len --enc_in);
+# any key can be overridden with --set key=value. Keys not described below select the implemented
+# variants of the model code and must keep these values to reproduce the paper.
+
+model_name: prisns_ew                    # models/<model_name>.py
+ew_task: iq2pri
+weight_dir: None
+task_name: mtl
+seq_len: 1024                            # input length S_in (set by --seq_len)
+pred_len: 256                            # horizon S_out (set by --pred_len)
+input_channel: 2                         # input variables C_in (set by --enc_in)
+output_channel: 1                        # output variables C_out (set by --enc_in)
+mspr: true
+norm: lsa
+mspr_stages: 5                           # K, number of MSPR stages
+mspr_transform: dct
+scale_floor: 0.05
+frame_interp: false
+template: false
+template_periods: 2
+template_acf_min: 0.2
+template_max_period: 1008
+amp_window: true
+amp_shrink: 1.0
+amp_T_init: 2.0
+window_profile: false
+window_profile_k: 2.0
+period_refine: false
+level_mix: false
+token_groups: 16
+seg_stats_in_tokens: false
+patch_len: 16                            # P, segment length of the ST tokenizer
+patch_stride: 8                          # stride of the input segments (P / 2)
+token_max: 400
+cross_bias_init: -4.0
+d_model: 32                              # d, hidden channels
+n_heads: 2                               # attention heads
+enc_layers: 1
+dropout: 0.2                             # dropout (0.1 on Electricity and Traffic, set in scripts/run_benchmark.sh)
+out_segment: 16                          # output segment length (P)
+lead_bin_first: 4096
+bin_ffn_ratio: 2
+skip_len: 0
+dropout_per_bin: 0.05
+dec_self_attn: true
+head_basis: true
+basis_from_bin: 2
+basis_harmonics: 6
+stage_head: band
+dec_self_stages: 1
+dec_self_rowwise: true
+copy_head: false
+copy_dim: 16
+copy_prior: 3.0
+phase_all: false
+anchor: last
+krig: false
+krig_scale: false
+krig_groups: 16
+krig_nugget: 0.001
+krig_max_lead: 720
+stage_input_ffn: false
+stage_shared: true
+dec_progressive: false
+head_shared: true
+skip_rank: 32
+skip_init: dct
+var_mix: star
+spread_dynamic: true
+krig_robust: true
+krig_cache: true
+loss_scale: data
+stage_loss_weight: 0.25                  # lambda_st, weight of the stage loss
+stage_target: cumulative
+stage_view: joint
+stat_loss_weight: 0.3                    # lambda_q, weight of the statistics loss
+stat_level_weight: 0.25
+delta_bound: 1.0
+delta_T_init: 96
+delta_T_max: 2000
+future_level: direct
+lead_shrink: false
+lead_shrink_T_init: 2000
+lead_shrink_T_min: 48
+level_decay: hyper
+stats_stage: false
+seg_stat_tokens: true
+detail_zero_mean: false
+linear_split: false
+loss_type: model
+metrics: [MAE]
+val_metrics: [MAE]
+loss_names: [mtl]
+weights: [1.0]
+diagnostics: true
+selection_margin_se: 0
+early_stop_patience: 20                  # early stopping patience (epochs)
+optimizer: adam
+optimizer_lr: null
+closed_form_lr_mult: null
+weight_decay: 0.0
+opt_warmup_steps: 0
+lr_decay_every: null
+lr_decay_rate: null
+log_every: 200
+lsa_m_max: 16
+lsa_l_min: 16
+lsa_bic: 2.0
+lsa_alpha_m_init: 1.0
+lsa_alpha_s_init: 1.0
+lsa_qpred_d: 32
+lsa_qpred_heads: 2
+lsa_level_bound: 3.0
+lsa_denorm: first
+lsa_gate_init: 0.0
+lsa_level: hold
+lsa_sync: false
+lsa_stat_target: raw
+lsa_parity: true
+lsa_level_owner: shared
+lsa_band_norm: true
+lsa_nonstat: false
+lsa_v_net: false
+lsa_v_detach: true
+lsa_v_gate: learned
+lsa_centre: segment
+lsa_frame_query: false
+lsa_level_head: mirror
+lsa_scale_head: mirror
+lsa_unc: none
+lsa_unc_beta: 0.5
+lsa_unc_weight: 1.0
+lsa_unc_detach: true
+lsa_unc_shrink: false
+lsa_gate_src: u
+lsa_fq_third: u
+lsa_level_init: none
+lsa_unc_init: none
+lsa_ridge_wins: 4
+init_records: 4000
+lsa_frame: local
+lsa_out: cal2
+lsa_in_view: fine
+lsa_in_unc: false
+lsa_gate_on: true
+lsa_uv: net
+lsa_seg_src: raw
+lsa_cal_in: tok
+lsa_cal_c: derive                        # reference configuration c1
+lsa_cal_raw: false
+lsa_cal_d: 24
+lsa_cal_B: 3.0
+lsa_cal_fin: none
+lsa_z0_bound: 0.0
+lsa_groups: uniform
+lsa_n_tokens: 96                         # statistics groups: M = min(lsa_m_max, lsa_n_tokens / rows, S_in / lsa_l_min)
+lsa_cal_cin: false
+lsa_cal_net: dec
+lsa_in_slope: true
+lsa_skip_frame: global
+lsa_cal_base: global
+mspr_cuts: energy
+lsa_shift: bic
+stage0_sep: false
+lsa_cal_stage: first
+lsa_m_per: grid
+lsa_in_frame: local                      # LSA normalization of the input data (local group statistics)
+stage_cond: none
+lsa_cal_L: 3.0
+latent_out: true
+tok_film: true
+lsa_pred: stage                          # LSA prediction: one statistics read-out per stage
+lsa_den: local                           # LSA denormalization at every stage
+tok_dct: true
+tok_type: linear
+dec_lagmix: true

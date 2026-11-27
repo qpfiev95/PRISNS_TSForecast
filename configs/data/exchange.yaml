@@ -1,0 +1,18 @@
+# Exchange: long-term forecasting benchmark (scripts/download_benchmarks.sh -> ./datasets/exchange_rate/exchange_rate.csv).
+# Split: the Time-Series-Library protocol (ETT: 12 / 4 / 4 months; others: 70 / 10 / 20 %, chronological),
+# standardized with the statistics of the training split. seq_len / pred_len here are informative only:
+# the lengths are taken from the model config (main.py --seq_len --pred_len).
+data_name: exchange_ts_benchmark
+root_path: ./datasets/exchange_rate
+file_name: exchange_rate.csv
+time_col: date
+freq: D
+feature_type: M
+target: OT
+scale: true
+seq_len: 96
+pred_len: 192
+split_protocol: tslib
+train_ratio: 0.7
+val_ratio: 0.1
+test_ratio: 0.2

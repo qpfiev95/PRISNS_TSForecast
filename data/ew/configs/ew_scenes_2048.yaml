@@ -1,0 +1,74 @@
+### PRI-LFM transition v1, 2048-sample records (data/ew/ew_scenes_gen.py --config configs/pri_lfm_2048.yaml
+### --scenes configs/ew_scenes_2048.yaml). Also valid with configs/pri_lfm_1024.yaml (N = 16: 4-12 pulses per segment).
+### Changes vs ew_scenes.yaml, marked [2048]:
+###   1. narrower mode PRI bands: the worst PRI ratio inside one record drops from 40x to 10x, so the short end-mode PRIs
+###      keep >= ~9 IQ samples at 2048 (they share one fixed-length record with the long start-mode PRIs)
+###   2. change_time: the mode change is placed by TIME (15-35 % of the record), not by pulse
+###   3. per-scenario pri_ratio = end / start centre PRI: the two levels follow the real-world relation of the scenario
+###      instead of two independent draws (law switch of the same radar function: same level; lock-on: PRF rises;
+###      track loss: PRF falls)
+### Check: python ew_scenes_gen.py --config configs/pri_lfm_2048.yaml --scenes configs/ew_scenes_2048.yaml --check
+### PRI-law shape parameters, imperfections, distortions, IQ and SNRs come from the pri_lfm config.
+
+change_ratio: [0.25, 0.75]   # change PULSE ~ U(.) x N -- ignored while change_time is set
+change_time: [0.15, 0.35]    # [2048] change TIME ~ U(.) x record span (sample 307-717 of 2048): with a 1024-sample forecasting
+                             # input the change is ALWAYS inside the input with >= 3-6 end-mode pulses (p5) after it, and the
+                             # whole horizon is the new mode. By pulse (change_ratio) the change fell in the horizon for
+                             # 14-95 % of records depending on the scenario (a long-PRI start segment fills most of the
+                             # record) -- unpredictable for a forecaster. Remove this key for the pulse-based placement.
+
+# Parameter band per functional mode (PRI centre in us -> PRF; duty -> PW = duty x min PRI of the segment).
+# Engagement cycle of a fire-control / multifunction radar: search (LPRF, long unambiguous range) -> acquisition
+# (higher revisit) -> track (MPRF) -> guidance / illumination (highest PRF). Real duty is ~0.1-5 %; it is raised here
+# for IQ tractability (as in pri_lfm.yaml) with the relative ordering between modes kept.
+modes:
+  search:             {pri_center: [800, 2000], duty_cycle: [0.08, 0.15]}   # [2048] was [1000, 4000]; PRF 0.5-1.25 kHz (LPRF surveillance, 120-300 km)
+  search_blind_speed: {pri_center: [800, 2000], duty_cycle: [0.08, 0.15]}   # [2048] MTI search with staggered PRI
+  elevation_search:   {pri_center: [800, 2000], duty_cycle: [0.08, 0.15]}   # [2048] height-finding / elevation scan
+  search_eccm:        {pri_center: [800, 2000], duty_cycle: [0.08, 0.15]}   # [2048] search under jamming
+  acquisition:        {pri_center: [500, 1500], duty_cycle: [0.10, 0.20]}   # [2048] was [500, 2000]; PRF 0.7-2 kHz
+  track:              {pri_center: [300, 1000], duty_cycle: [0.15, 0.30]}   # [2048] was [200, 1000]; PRF 1-3.3 kHz (MPRF)
+  track_eccm:         {pri_center: [300, 1000], duty_cycle: [0.15, 0.30]}
+  guidance:           {pri_center: [200, 500],  duty_cycle: [0.20, 0.30]}   # [2048] was [100, 500]; PRF 2-5 kHz
+  guidance_eccm:      {pri_center: [200, 500],  duty_cycle: [0.20, 0.30]}
+
+# use_case: the real-world situation an ESM / RWR receiver would observe. pri_ratio [2048]: end / start centre PRI
+# (restricted to the end mode's band): ~1 = same radar function, only the PRI law changes; < 1 = PRF rises (lock-on,
+# closer target, higher update rate); > 1 = PRF falls (track lost, back to long-range search).
+ew_scenarios:
+  - {id: 1, name: search_const_to_stagger, start_mode: search, end_mode: search_blind_speed,
+     start_pri_type: constant, end_pri_type: stagger, pri_ratio: [0.95, 1.05],
+     description: "Wide-area MTI search switching to staggered PRI to reduce blind speeds.",
+     use_case: "Air-surveillance / ATC radar enabling PRI stagger when low-speed or tangential targets fall in MTI blind speeds; same coverage, same mean PRI."}
+  - {id: 2, name: search_to_dwell_switch, start_mode: search, end_mode: acquisition,
+     start_pri_type: constant, end_pri_type: dwell_switch, pri_ratio: [0.4, 0.9],
+     description: "Wide-area search transitioning to dwell-and-switch sector acquisition.",
+     use_case: "Target detected: the radar cues a sector acquisition and cycles several PRFs (dwells) to resolve range / Doppler ambiguity; PRF rises."}
+  - {id: 3, name: search_to_sliding, start_mode: search, end_mode: elevation_search,
+     start_pri_type: constant, end_pri_type: sliding, pri_ratio: [0.9, 1.1],
+     description: "MTI search transitioning to sliding PRI for height / elevation coverage.",
+     use_case: "3-D surveillance radar sweeping elevation: the PRI slides with the beam elevation (shorter range needed at high elevation); same mean PRI."}
+  - {id: 4, name: acquisition_to_constant_track, start_mode: acquisition, end_mode: track,
+     start_pri_type: dwell_switch, end_pri_type: constant, pri_ratio: [0.3, 0.8],
+     description: "Dwell-and-switch ambiguity resolution transitioning to stable constant-PRI track.",
+     use_case: "Fire-control lock-on: ambiguity resolved, the radar settles on one MPRF for single-target track; PRF rises (threat level up for the RWR)."}
+  - {id: 5, name: acquisition_to_jitter_track, start_mode: acquisition, end_mode: track_eccm,
+     start_pri_type: dwell_switch, end_pri_type: jitter, pri_ratio: [0.3, 0.8],
+     description: "Sector acquisition transitioning to jittered ECCM / LPD tracking.",
+     use_case: "Lock-on against an escort jammer: the tracker uses PRI jitter so range-gate-pull-off / synchronous deception cannot predict the next pulse."}
+  - {id: 6, name: acquisition_to_wobulated_guidance, start_mode: acquisition, end_mode: guidance,
+     start_pri_type: dwell_switch, end_pri_type: wobulated, pri_ratio: [0.15, 0.5],
+     description: "Acquisition transitioning to periodic / wobulated PRI for guidance / fire control.",
+     use_case: "Missile launch: the radar goes from acquisition straight to target illumination / missile uplink with a periodic (wobulated) PRI; largest PRF increase."}
+  - {id: 7, name: jitter_track_to_const_search, start_mode: track_eccm, end_mode: search,
+     start_pri_type: jitter, end_pri_type: constant, pri_ratio: [1.5, 5.0],
+     description: "Jittered ECCM track reverting to constant-PRI MTI search.",
+     use_case: "Break-lock / track loss (target manoeuvre, chaff, jamming): the radar drops the track and returns to long-range search; PRF falls."}
+  - {id: 8, name: search_to_jitter_eccm, start_mode: search, end_mode: search_eccm,
+     start_pri_type: constant, end_pri_type: jitter, pri_ratio: [0.9, 1.1],
+     description: "MTI search switching to jittered PRI due to EW / jamming.",
+     use_case: "Jamming onset during search: the radar enables PRI jitter as ECCM against repeater / false-target jammers; same coverage, same mean PRI."}
+  - {id: 9, name: jitter_track_to_wobulated_guidance, start_mode: track_eccm, end_mode: guidance_eccm,
+     start_pri_type: jitter, end_pri_type: wobulated, pri_ratio: [0.3, 0.8],
+     description: "Jittered track transitioning to wobulated PRI for guidance or advanced ECCM.",
+     use_case: "Engagement under jamming: the ECCM track hands over to missile guidance; PRF rises again (terminal phase)."}

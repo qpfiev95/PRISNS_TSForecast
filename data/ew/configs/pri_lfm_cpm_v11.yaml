@@ -1,0 +1,63 @@
+##### PRI-LFM-PM v11 (2026-11-20): ISAC records, a radar PRI-LFM pulse train whose pulses carry communication symbols
+##### (phase modulation: CPM or M-PSK). Generator: data/ew/pri_lfm_cpm_build.py (waveform data/ew/pri_lfm_cpm.py);
+##### data yaml configs/data/forecasting/pri_lfm_cpm_v11.yaml; generate: bash data/ew/gen_cpm_v11.sh
+##### = pri_lfm_cpm_config.yaml with the changes marked [v11]:
+#####   snrs 10 / 15 / 20 dB (as the v11 PRI datasets: the signal power exceeds the noise power by 10-20 dB; at <= 0 dB the
+#####   noise is >= 50 % of the IQ power and the forecast target is mostly noise), the class grid written out
+#####   (params_aug, comms), 2000 records per (class, SNR).
+seed: 317
+N: 16 # pulses per record (fixed: the stagger / sliding gap tables of pri_lfm_cpm.py assume 128 gap samples)
+pulse_width: [5, 30] # us
+PRI_0: [50, 80] # us
+sample_range: [256, 512]
+pulse_len: 2
+
+#constant:
+N_trains: [4, 8]
+
+#stagger:
+pri_max: [200, 500] # us
+
+#jitter:
+std_factor: [0.2, 0.4]
+
+#sliding:
+N_slides: [10, 12]
+slide_weight_range: [1.5, 2.3]
+
+#dwell_switch:
+dwell_lens: [4, 8]
+
+#wobulated:
+wob_amp: [3, 4, 5, 6]  # gap amplitude in samples
+
+##### LFM
+amplitude: 1 # normalized
+rf_bb: 4000
+chirp_bw: 1000
+init_phase: 0.0
+
+##### CPM
+M: 4
+modulation_index: 1.0
+pulse_shape: raised-cosine
+pulse_length_symbols: 1
+phase_offset: 0.0
+symbol_rate: 50
+sample_rate: 200
+num_bits: 64
+gray_map: True
+
+### PRI-LFM-CPM
+intra_pulse_cpm: True # pulse-based: the PM phase evolves inside the pulses and is frozen in the gaps
+
+##### Data generation
+samples_per_symbol: 4
+baseband_samples: 256  # record length (16 pulses x 8 samples + 128 gap samples; mean PRI 16 samples)
+params_aug:            # [v11] the class grid of pri_lfm_cpm_gen.py: (M, bits, samples / symbol) -> 2 or 4 symbols per pulse, 8 samples per pulse
+  - {M: 4, num_bits: 64, samples_per_symbol: 4}
+  - {M: 2, num_bits: 64, samples_per_symbol: 2}
+comms: [cpm, psk]      # [v11] PM type: CPM (continuous phase, raised cosine, h 1) | M-PSK (constant phase per symbol)
+num_samples: 2000      # [v11] was 1000: records per (class, SNR); 24 classes x 3 SNRs x 2000 = 144 000 records
+snrs: [10, 15, 20]     # [v11] was [-20, -15, -10, -5, 0, 5, 10, 15, 20]
+mod: [stagger, constant, jitter, sliding, dwell_switch, wobulated]

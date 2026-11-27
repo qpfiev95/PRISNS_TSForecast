@@ -1,0 +1,71 @@
+### PRI-LFM v11 (2026-11-04): ONE generator config for both v11 datasets, 2048-sample records.
+###   PRI (pri_lfm.py)               -> dataset/pri_lfm_v11/pri_lfm_v11.pkl                  (6 PRI types x 3 SNRs)
+###   PRI_transition (ew_scenes_gen) -> dataset/pri_lfm_transition_v11/pri_lfm_transition_v11.pkl (9 scenarios x 3 SNRs)
+###   (IQ_2_PRI reads the transition pickle.) Generate: bash data/ew/gen_v11.sh
+### = pri_lfm_2048.yaml (below) with the [H] keys changed so that the IQ stays predictable over more than one PRI and the
+### error grows with the horizon (docs/reports/EW horizon analysis.md, tools/ew_horizon_analysis.py: the explained
+### share of a constant-PRI extrapolation 0.19 at H 128 -> 0.09 at H 1024, vs 0.009 -> 0.002 with pri_lfm_2048.yaml).
+### PRI-LFM v1, 2048-sample records (data/ew/pri_lfm.py --config configs/pri_lfm_2048.yaml). Same as pri_lfm.yaml
+### except the [2048] keys: >= 30 samples per PRI, >= ~5 per pulse (test/datasets_ew.md, record length).
+### Base: Changes vs v0 (configs/pri_lfm_v0.yaml, pri_lfm_v0.py) are marked [v1]; see test/datasets_ew.md.
+seed: 8
+N: 32                       # pulses per sample (every class exactly N) [v1: A1]
+pri_center: [100, 1000]     # us, COMMON centre PRI range for all classes (1-10 kHz PRF) [v1: A2]
+duty_cycle: [0.15, 0.3]     # [2048] was [0.1, 0.3]: keeps >= ~5 IQ samples per pulse
+                            # 10-30 % keeps >= ~8 IQ samples per pulse with 4096 samples per train (a deliberate,
+                            # documented compromise for whole-train IQ input)
+
+##### PRI laws, all relative to the centre PRI c
+N_staggers: [2, 3, 4, 5, 6, 8]
+stagger_spread: [0.1, 0.3]  # levels c (1 + U(-s, s)) [v1: A8; v0 drew levels over a ~10:1 range]
+jitter_pct: [0.05, 0.3]     # PRI = c (1 + s N(0, 1)), clipped to [0.5c, 1.5c]
+N_slides: [8, 10, 12, 16]   # ramp length (pulses)
+slide_span: [0.1, 0.3]      # ramp span / c
+slide_modes: ['sawtooth', 'triangle']
+N_dwells: [2, 3, 4]         # dwells per train -> 8-16 pulses per dwell [v1: A7; v0 4-8 pulses]
+dwell_spread: [0.1, 0.3]
+wob_amp: [0.05, 0.25]       # sinusoidal amplitude / c
+wob_period: [8, 32]         # pulses per period over the whole train [v1: A1]
+
+##### emitter imperfections (as v0)
+imperfect_pri: true
+tremor_pct: [0.0005, 0.002]  # [H] was [0.001, 0.01]: the PRI error accumulates in the TOAs (a random walk)
+drift_pct: [0.0, 0.005]     # [H] was [0.0, 0.02]
+drift_cycles: [1, 2, 3]
+outlier_pct: [0.0, 0.0]     # [H] was [0.0, 0.03]: an outlier PRI shifts every later pulse
+outlier_scale: [0.05, 0.20]
+min_pri_clip: 1.0
+
+##### receiver / PDW stream distortions (applied to the PDWs AND the IQ) [v1: A9]
+apply_stream_distortions: true
+missing_pulse_pct: [0.0, 0.1]    # [H] was [0.0, 0.2]
+spurious_pulse_pct: [0.0, 0.05]  # [H] was [0.0, 0.2]: spurious pulses fall at uniform random times
+
+##### IQ (whole train, fixed length) [v1: A5, A10]
+num_iq_samples: 2048        # [2048] was 4096; fs = 2048 / train duration
+min_pulse_samples: 3        # [2048] was 4
+chirp_frac: [0.05, 0.15]    # [H] was [0.3, 0.5]: a 2-sample timing error keeps |sinc(2 beta)| = 0.98-0.86 of the chirp correlation (was 0.50-0)
+rf_bb: 0.0                  # baseband (PDW RF column)
+
+##### signal magnitude (data/ew/pri_lfm.py amp_cfg; test/datasets_ew.md section 7). `--amp_report` prints it per SNR.
+amplitude:
+  mode: unit                # unit: pulse amplitude 1, noise from the SNR (= the v1 / fairsnr data, bit-identical) |
+                            # receiver: fixed receiver noise floor, pulse amplitude A = noise_rms sqrt(2 x 10^(SNR / 10))
+                            #   (0.8 / 1.4 / 2.5 / 4.5 / 8.0 x noise_rms at -5 / 0 / 5 / 10 / 15 dB)
+  noise_rms: 1.0            # receiver: noise std per I / Q component in output units (1.0 = noise-normalised units;
+                            #   ADC-like: 8 LSB with full_scale 2047, adc_bits 12)
+  pulse_jitter_db: 0.0      # receiver: per-pulse amplitude fluctuation, log-normal std in dB (RCS / multipath: 0.5-2)
+  scan: none                # receiver: none | search: the main beam sweeps past the receiver (Gaussian lobe over the record)
+  scan_beam_frac: [0.3, 0.8]  # 3-dB width of the main-lobe illumination / record span
+  scan_sidelobe_db: -25.0   # envelope floor (sidelobe level)
+  scan_prob: 0.5            # pri_lfm (no modes): share of the records seen through a scanning beam
+  scan_modes: [search, search_blind_speed, elevation_search, search_eccm]  # transitions: the scanning modes
+  spurious_amp_db: [-10.0, 0.0]  # receiver: spurious pulses at the median amplitude x U(.) dB
+  full_scale: null          # receiver: ADC clip level per component (output units); null = no ADC
+  adc_bits: null            # receiver + full_scale: quantise to signed adc_bits integers
+
+##### generation
+num_samples: 10000          # per (class, SNR). ~37 KB / sample: 300k samples ~11 GB (transition 450k ~17 GB) in ONE pickle
+                            # loaded into RAM; 4000-5000 is a practical size (or store HDF5)
+snrs: [10, 15, 20]          # [H] was [-5, 0, 5, 10, 15]: at -5 / 0 dB the noise is > 90 % of the IQ power
+mod: [constant, stagger, jitter, sliding, dwell_switch, wobulated]
